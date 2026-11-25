@@ -9,6 +9,7 @@ Read in this order when starting implementation.
 | [MASTER-TODO.md](MASTER-TODO.md) | Implementation checklist, phase by phase |
 | [roadmap.md](roadmap.md) | Why the work is split this way |
 | [risks.md](risks.md) | Risks and the mitigation already chosen |
+| [android-mvp-plan.md](android-mvp-plan.md) | Plan for the first Android app and local MP4 export |
 
 ## Product and requirements
 

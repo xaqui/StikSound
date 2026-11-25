@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">StikSound</string>
+    <string name="title_activity_main">StikSound</string>
+    <string name="package_name">app.stiksound.android</string>
+    <string name="custom_url_scheme">app.stiksound.android</string>
+</resources>

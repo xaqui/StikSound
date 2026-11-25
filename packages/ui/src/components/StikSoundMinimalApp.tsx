@@ -24,6 +24,7 @@ export type ShareOutcome = "shared" | "cancelled" | "needs-tap";
 
 export interface ShellBridge {
   saveArtifact(artifact: ExportArtifact): Promise<string | void>;
+  openSavedArtifact?(): Promise<void>;
   copyArtifactToClipboard?(artifact: ExportArtifact): Promise<void>;
   /**
    * Mobile web: hand the video to the OS share sheet (WhatsApp, Save Video, Files).
@@ -35,6 +36,8 @@ export interface ShellBridge {
 }
 
 export interface PlatformOptions {
+  /** Show one MP4 action and confirm gallery saves on Android. */
+  galleryExport?: boolean;
   /** Offer transparent WebM output. Mobile Safari cannot encode it. Default true. */
   transparentVideo?: boolean;
   /** Show the MyInstants URL field. Plain web pages are blocked by CORS. Default true. */
@@ -44,6 +47,7 @@ export interface PlatformOptions {
 }
 
 const IMAGE_ACCEPT = "image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif";
+const STATIC_IMAGE_ACCEPT = "image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp";
 const VIDEO_ACCEPT = "video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v,.webm";
 
 export type UiLabels = typeof esLocale;
@@ -86,6 +90,7 @@ export const StikSoundMinimalApp: React.FC<StikSoundMinimalAppProps> = ({
   platform,
   labelOverrides
 }) => {
+  const galleryExport = platform?.galleryExport === true;
   const allowTransparent = platform?.transparentVideo !== false;
   const allowMyInstantsUrl = platform?.myInstantsUrl !== false;
   const allowVideoStickers = platform?.videoStickers === true;
@@ -198,6 +203,7 @@ export const StikSoundMinimalApp: React.FC<StikSoundMinimalAppProps> = ({
 
   const importStickerBytes = useCallback(
     async (bytes: Uint8Array, name: string) => {
+      if (galleryExport && isBusy) return;
       setIsBusy(true);
       setErrorMessage(null);
       setStatusMessage(null);
@@ -217,11 +223,12 @@ export const StikSoundMinimalApp: React.FC<StikSoundMinimalAppProps> = ({
         setIsBusy(false);
       }
     },
-    [controller, project, effectiveMaxAudioMs, handleError, copy]
+    [controller, project, effectiveMaxAudioMs, handleError, copy, galleryExport, isBusy]
   );
 
   const importAudioBytes = useCallback(
     async (bytes: Uint8Array, name: string) => {
+      if (galleryExport && isBusy) return;
       stopPlayback();
       setIsBusy(true);
       setErrorMessage(null);
@@ -243,7 +250,7 @@ export const StikSoundMinimalApp: React.FC<StikSoundMinimalAppProps> = ({
         setIsBusy(false);
       }
     },
-    [controller, project, effectiveMaxAudioMs, handleError, stopPlayback]
+    [controller, project, effectiveMaxAudioMs, handleError, stopPlayback, galleryExport, isBusy]
   );
 
   const importMyInstantsUrl = useCallback(
@@ -448,13 +455,14 @@ export const StikSoundMinimalApp: React.FC<StikSoundMinimalAppProps> = ({
     setStatusMessage(null);
     try {
       const artifact = await controller.exportProject(project, formatProfile, maxDurationMs);
-      await shell.saveArtifact(artifact);
+      const savedName = await shell.saveArtifact(artifact);
+      if (galleryExport) setReadyArtifact(artifact);
       setStatusMessage(
         artifact.profile === "sound-bundle"
           ? copy.exportSuccessBundle
           : artifact.profile === "standard-webp"
             ? copy.exportSuccessWebp
-            : copy.exportSuccessVideo
+            : copy.exportSuccessVideo.replace("{file}", savedName ?? artifact.fileName)
       );
     } catch (err) {
       handleError(err);
@@ -519,6 +527,7 @@ export const StikSoundMinimalApp: React.FC<StikSoundMinimalAppProps> = ({
   // Pointer events cover the mouse (hover) and touch (finger drag, see .crop-enabled CSS).
   const canCrop = Boolean(sticker) && sticker!.width !== sticker!.height;
   const handleStagePointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (galleryExport && isBusy) return;
     if (!sticker || sticker.width === sticker.height) return;
     const rect = e.currentTarget.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
@@ -538,6 +547,7 @@ export const StikSoundMinimalApp: React.FC<StikSoundMinimalAppProps> = ({
   const cropX = sticker?.edit.crop_x ?? 0.5;
   const cropY = sticker?.edit.crop_y ?? 0.5;
   const squareMeta = sticker ? computeSquareCrop(sticker.width, sticker.height, cropX, cropY) : null;
+  const outputSize = galleryExport ? LIMITS.STICKER_DIMENSION_PX : squareMeta?.outputSize;
   const stageBgStyle =
     sticker && !isTransparentSelected && (activeProfile === "video-mp4" || !sticker.has_alpha)
       ? { backgroundImage: "none", backgroundColor: currentMatte }
@@ -552,6 +562,7 @@ export const StikSoundMinimalApp: React.FC<StikSoundMinimalAppProps> = ({
           className="stik-corner-btn stik-reset-btn"
           title={copy.resetTooltip}
           aria-label={copy.resetTooltip}
+          disabled={galleryExport && isBusy}
           onClick={handleResetAll}
         >
           ✕
@@ -571,7 +582,7 @@ export const StikSoundMinimalApp: React.FC<StikSoundMinimalAppProps> = ({
             ⋯
           </button>
 
-          <button
+          {!galleryExport && <button
             type="button"
             data-testid="download-btn"
             className={`stik-corner-btn stik-download-btn ${sticker && !isBusy ? "ready" : "disabled"}`}
@@ -584,23 +595,23 @@ export const StikSoundMinimalApp: React.FC<StikSoundMinimalAppProps> = ({
             }}
           >
             ⬇
-          </button>
+          </button>}
 
-          <button
+          {(!galleryExport || !readyArtifact) && <button
             type="button"
             data-testid="export-ok-btn"
-            className={`stik-corner-btn stik-ok-btn ${canExport ? "ready" : "disabled"}`}
+            className={`stik-corner-btn stik-ok-btn ${canExport ? "ready" : "disabled"}${galleryExport ? " stik-gallery-save" : ""}`}
             disabled={!canExport}
             title={exportDisabledReason}
             aria-label={exportDisabledReason}
-            onClick={handlePreviewAndCopyArrow}
+            onClick={galleryExport ? () => handleDownloadWithFormat("video-mp4") : handlePreviewAndCopyArrow}
           >
-            {isBusy ? "…" : "➔"}
-          </button>
+            {isBusy ? "…" : galleryExport ? copy.downloadBtnLabel : "➔"}
+          </button>}
         </div>
       </header>
 
-      {downloadMenuOpen && sticker && (
+      {!galleryExport && downloadMenuOpen && sticker && (
         <div className="stik-popover" data-testid="download-format-picker">
           <div className="stik-popover-label">{copy.downloadChooseFormat}</div>
           <div className="stik-popover-actions">
@@ -644,7 +655,7 @@ export const StikSoundMinimalApp: React.FC<StikSoundMinimalAppProps> = ({
       {menuOpen && (
         <div className="stik-popover" data-testid="overflow-menu">
           <div className="stik-popover-actions">
-            <button
+            {!galleryExport && <button
               type="button"
               onClick={async () => {
                 setMenuOpen(false);
@@ -665,8 +676,8 @@ export const StikSoundMinimalApp: React.FC<StikSoundMinimalAppProps> = ({
               }}
             >
               {copy.menuOpenProject}
-            </button>
-            <button
+            </button>}
+            {!galleryExport && <button
               type="button"
               onClick={async () => {
                 setMenuOpen(false);
@@ -681,7 +692,7 @@ export const StikSoundMinimalApp: React.FC<StikSoundMinimalAppProps> = ({
               }}
             >
               {copy.menuSaveProject}
-            </button>
+            </button>}
             <button type="button" onClick={() => setLocale((l) => (l === "es" ? "en" : "es"))}>
               {copy.menuLanguage}: {locale.toUpperCase()}
             </button>
@@ -701,7 +712,7 @@ export const StikSoundMinimalApp: React.FC<StikSoundMinimalAppProps> = ({
       <input
         ref={stickerFileInputRef}
         type="file"
-        accept={allowVideoStickers ? `${IMAGE_ACCEPT},${VIDEO_ACCEPT}` : IMAGE_ACCEPT}
+        accept={galleryExport ? STATIC_IMAGE_ACCEPT : allowVideoStickers ? `${IMAGE_ACCEPT},${VIDEO_ACCEPT}` : IMAGE_ACCEPT}
         style={{ display: "none" }}
         onChange={async (e) => {
           const f = e.target.files?.[0];
@@ -734,7 +745,7 @@ export const StikSoundMinimalApp: React.FC<StikSoundMinimalAppProps> = ({
             <video
               src={readyVideoUrl}
               controls
-              autoPlay
+              autoPlay={!galleryExport}
               loop
               playsInline
               className="stik-ready-video"
@@ -743,27 +754,39 @@ export const StikSoundMinimalApp: React.FC<StikSoundMinimalAppProps> = ({
             <div className="stik-sticker-fallback">{readyArtifact.fileName}</div>
           )}
           <div className="stik-ready-actions">
-            <button
+            {galleryExport && shell.openSavedArtifact && (
+              <button
+                type="button"
+                className="stik-pill-btn stik-pill-accent"
+                onClick={() => shell.openSavedArtifact?.().catch(handleError)}
+              >
+                {copy.copyAgainBtn}
+              </button>
+            )}
+            {!galleryExport && <button
               type="button"
               data-testid="copy-again-btn"
               className="stik-pill-btn stik-pill-accent"
               onClick={() => copyArtifactNow(readyArtifact)}
             >
               {copy.copyAgainBtn}
-            </button>
-            <button
+            </button>}
+            {!galleryExport && <button
               type="button"
               data-testid="preview-download-btn"
               className="stik-pill-btn"
               onClick={() => setDownloadMenuOpen((o) => !o)}
             >
               ⬇ {copy.downloadBtnLabel}
-            </button>
+            </button>}
             <button
               type="button"
               data-testid="back-to-edit-btn"
               className="stik-pill-btn"
-              onClick={() => setReadyArtifact(null)}
+              onClick={() => {
+                setReadyArtifact(null);
+                if (galleryExport) setStatusMessage(null);
+              }}
             >
               {copy.backToEditBtn}
             </button>
@@ -773,7 +796,7 @@ export const StikSoundMinimalApp: React.FC<StikSoundMinimalAppProps> = ({
         <main
           data-testid="sticker-zone"
           className={`stik-sticker-stage ${sticker ? "has-sticker" : "empty"}${canCrop ? " crop-enabled" : ""}`}
-          style={stageBgStyle}
+          style={galleryExport ? undefined : stageBgStyle}
           onPointerMove={handleStagePointerMove}
           onDragOver={(e) => e.preventDefault()}
           onDrop={async (e) => {
@@ -798,7 +821,7 @@ export const StikSoundMinimalApp: React.FC<StikSoundMinimalAppProps> = ({
               <p className="stik-empty-hint">{copy.stickerDropHint}</p>
             </div>
           ) : (
-            <div className="stik-preview-box">
+            <div className="stik-preview-box" style={galleryExport ? stageBgStyle : undefined}>
               {stickerPreviewUrl && stickerIsVideo ? (
                 <video
                   ref={(el) => {
@@ -838,9 +861,9 @@ export const StikSoundMinimalApp: React.FC<StikSoundMinimalAppProps> = ({
                   {sticker.source_name}
                 </div>
               )}
-              {squareMeta && (
+              {outputSize && (
                 <span data-testid="resolution-pill" className="stik-res-badge">
-                  1:1 · {squareMeta.outputSize}×{squareMeta.outputSize}
+                  1:1 · {outputSize}×{outputSize}
                   {sticker.width !== sticker.height ? ` · ${copy.hoverCropHint}` : ""}
                 </span>
               )}
@@ -897,6 +920,7 @@ export const StikSoundMinimalApp: React.FC<StikSoundMinimalAppProps> = ({
       {(errorMessage || statusMessage) && (
         <div
           data-testid={errorMessage ? "error-banner" : "status-banner"}
+          role={errorMessage ? "alert" : "status"}
           className={`stik-toast ${errorMessage ? "error" : "success"}`}
         >
           {errorMessage ?? statusMessage}
@@ -912,6 +936,7 @@ export const StikSoundMinimalApp: React.FC<StikSoundMinimalAppProps> = ({
         peaks={project.waveformPeaks}
         isPlaying={isPlaying}
         isBusy={isBusy}
+        audioAccept={galleryExport ? "audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/x-m4a,.mp3,.wav,.m4a" : undefined}
         showUrlInput={allowMyInstantsUrl}
         urlInput={urlInput}
         onUrlInputChange={setUrlInput}

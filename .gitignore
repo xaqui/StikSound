@@ -9,6 +9,14 @@ out/
 *.tsbuildinfo
 coverage/
 
+# Android packages and local signing files
+*.apk
+*.aab
+*.idsig
+*.jks
+*.keystore
+keystore.properties
+
 # Rust / Tauri
 target/
 .tauri/

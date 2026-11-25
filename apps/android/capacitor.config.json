@@ -1,0 +1,6 @@
+{
+  "appId": "app.stiksound.android",
+  "appName": "StikSound",
+  "webDir": "dist",
+  "loggingBehavior": "none"
+}

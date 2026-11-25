@@ -10,6 +10,7 @@ export interface TimelineTrimBarProps {
   peaks: PeakBuckets | null;
   isPlaying: boolean;
   isBusy: boolean;
+  audioAccept?: string;
   /** Hide the MyInstants URL field and show only the file button. Default true. */
   showUrlInput?: boolean;
   urlInput: string;
@@ -41,6 +42,7 @@ export const TimelineTrimBar: React.FC<TimelineTrimBarProps> = ({
   peaks,
   isPlaying,
   isBusy,
+  audioAccept = "audio/*,.mp3,.wav,.ogg,.m4a,.aac",
   showUrlInput = true,
   urlInput,
   onUrlInputChange,
@@ -132,7 +134,7 @@ export const TimelineTrimBar: React.FC<TimelineTrimBarProps> = ({
       <input
         ref={fileRef}
         type="file"
-        accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac"
+        accept={audioAccept}
         style={{ display: "none" }}
         onChange={(e) => {
           const f = e.target.files?.[0];
