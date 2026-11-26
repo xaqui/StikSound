@@ -1,0 +1,141 @@
+.stik-youtube-entry {
+  margin-block-start: 8px;
+}
+
+.stik-youtube-entry > button {
+  width: 100%;
+}
+
+.stik-youtube-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(100% - 24px, 440px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 16px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  color: var(--text);
+  background: var(--surface);
+}
+
+.stik-youtube-dialog::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+
+.stik-youtube-header,
+.stik-youtube-track,
+.stik-youtube-actions,
+.stik-youtube-times {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stik-youtube-header {
+  margin-block-end: 16px;
+}
+
+.stik-youtube-header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.stik-youtube-track strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.stik-youtube-form {
+  display: grid;
+  gap: 8px;
+}
+
+.stik-youtube-form input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--bg);
+  font: inherit;
+}
+
+.stik-youtube-dialog button {
+  min-height: 44px;
+}
+
+.stik-youtube-form small,
+.stik-youtube-hint,
+.stik-youtube-times {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.stik-youtube-wave {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  height: 72px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  touch-action: none;
+  cursor: ew-resize;
+}
+
+.stik-youtube-wave span {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--muted);
+}
+
+.stik-youtube-wave span.in-range {
+  background: var(--accent);
+}
+
+.stik-youtube-window {
+  position: absolute;
+  inset: 0 33.333%;
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
+}
+
+.stik-youtube-playhead {
+  position: absolute;
+  inset-block: 4px;
+  width: 2px;
+  background: var(--text);
+  pointer-events: none;
+}
+
+.stik-youtube-times {
+  margin-block-start: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stik-youtube-overview {
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.stik-youtube-actions {
+  flex-wrap: wrap;
+  margin-block-start: 12px;
+}
+
+.stik-youtube-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-start: 12px;
+}

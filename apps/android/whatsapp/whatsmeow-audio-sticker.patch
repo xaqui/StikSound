@@ -1,0 +1,12 @@
+--- a/send.go
++++ b/send.go
+@@ -959,5 +959,9 @@
+ func getMediaTypeFromMessage(msg *waE2E.Message) string {
+ 	switch {
++	case msg.GetDeviceSentMessage().GetMessage().GetAudioStickerMessage() != nil:
++		return getMediaTypeFromMessage(msg.DeviceSentMessage.Message)
++	case msg.AudioStickerMessage != nil:
++		return getMediaTypeFromMessage(msg.AudioStickerMessage.Message)
+ 	case msg.ViewOnceMessage != nil:
+ 		return getMediaTypeFromMessage(msg.ViewOnceMessage.Message)
+ 	case msg.ViewOnceMessageV2 != nil:

@@ -1,4 +1,8 @@
 apply plugin: 'com.android.application'
+apply plugin: 'com.chaquo.python'
+
+def mediaTools = file('src/generated/jniLibs')
+def mediaAbis = ['arm64-v8a', 'x86_64']
 
 android {
     namespace = "app.stiksound.android"
@@ -7,9 +11,12 @@ android {
         applicationId "app.stiksound.android"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.1.1"
+        versionCode 7
+        versionName "1.1.7"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        ndk {
+            abiFilters.addAll(mediaAbis)
+        }
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
@@ -22,7 +29,39 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
+    sourceSets.main.jniLibs.srcDir(mediaTools)
+    packaging {
+        jniLibs {
+            // Media tools run as Android executables in the APK's native library directory.
+            useLegacyPackaging = true
+            keepDebugSymbols += ['**/libstiksound_ffmpeg.so', '**/libstiksound_qjs.so', '**/libstiksound_whatsapp.so']
+        }
+    }
 }
+
+chaquopy {
+    defaultConfig {
+        version = '3.14'
+        pip {
+            install 'yt-dlp==2026.11.23'
+            install 'yt-dlp-ejs==0.8.0'
+            install 'certifi==2026.10.23'
+        }
+    }
+}
+
+tasks.register('checkStikSoundMediaTools') {
+    doLast {
+        mediaAbis.each { abi ->
+            ['libstiksound_ffmpeg.so', 'libstiksound_qjs.so', 'libstiksound_whatsapp.so'].each { name ->
+                if (!new File(mediaTools, "${abi}/${name}").isFile()) {
+                    throw new GradleException("Missing Android executable ${abi}/${name}. See apps/android/README.md for the build commands.")
+                }
+            }
+        }
+    }
+}
+tasks.named('preBuild').configure { dependsOn('checkStikSoundMediaTools') }
 
 repositories {
     flatDir{

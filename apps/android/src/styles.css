@@ -22,6 +22,71 @@
   overflow-wrap: anywhere;
 }
 
+.stik-audio-duration {
+  display: grid;
+  gap: 2px;
+  margin-block-start: 10px;
+  font-size: 13px;
+}
+
+.stik-audio-duration > span {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.stik-audio-duration output {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.stik-audio-duration input {
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.stik-whatsapp-code {
+  display: block;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  text-align: center;
+  font: 700 24px ui-monospace, monospace;
+  user-select: all;
+}
+
+.stik-export-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+}
+
+.stik-export-spinner {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: stik-export-spin 800ms linear infinite;
+}
+
+@keyframes stik-export-spin {
+  to { transform: rotate(1turn); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stik-export-spinner {
+    animation: none;
+    border-color: var(--accent);
+  }
+}
+
 @media (max-height: 480px) {
   .stik-shell {
     overflow-y: auto;

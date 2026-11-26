@@ -16,6 +16,8 @@ coverage/
 *.jks
 *.keystore
 keystore.properties
+/bin/*.exe
+/apps/android/android/app/src/generated/jniLibs/
 
 # Rust / Tauri
 target/

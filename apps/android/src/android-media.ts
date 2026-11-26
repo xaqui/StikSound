@@ -15,6 +15,8 @@ export const androidMedia = registerPlugin<{
     durationMs: number;
   }>;
   saveVideo(input: { video: string }): Promise<{ name: string }>;
+  stageVideoForPicker(input: { video: string }): Promise<{ token: string }>;
+  saveVideoAs(input: { token: string }): Promise<{ cancelled: true } | { name?: string }>;
   openSavedVideo(): Promise<void>;
 }>("StikSoundMedia");
 

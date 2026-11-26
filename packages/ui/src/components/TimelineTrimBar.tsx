@@ -11,6 +11,7 @@ export interface TimelineTrimBarProps {
   isPlaying: boolean;
   isBusy: boolean;
   audioAccept?: string;
+  extraSource?: React.ReactNode;
   /** Hide the MyInstants URL field and show only the file button. Default true. */
   showUrlInput?: boolean;
   urlInput: string;
@@ -19,6 +20,7 @@ export interface TimelineTrimBarProps {
   onSelectAudioFile: (file: File) => void;
   onChangeRange: (startMs: number, endMs: number) => void;
   onChangeMaxWindowMs?: (maxMs: 5000 | 10000) => void;
+  onChangeDuration?: (durationMs: number) => void;
   onTogglePlay: () => void;
   labels: {
     placeholder: string;
@@ -26,11 +28,34 @@ export interface TimelineTrimBarProps {
     play: string;
     stop: string;
     maxDurationAria?: string;
+    duration?: string;
   };
 }
 
 function formatSec(ms: number): string {
   return `${(ms / 1000).toFixed(1)}s`;
+}
+
+export function AudioDurationControl({ label, durationMs, maxMs, disabled, onChange }: {
+  label: string;
+  durationMs: number;
+  maxMs: number;
+  disabled: boolean;
+  onChange: (durationMs: number) => void;
+}) {
+  const minMs = LIMITS.MIN_TRIM_DURATION_MS;
+  const stepMs = 100;
+  const steps = Math.ceil((maxMs - minMs) / stepMs);
+  const currentStep = durationMs === maxMs ? steps : Math.round((durationMs - minMs) / stepMs);
+  return (
+    <label className="stik-audio-duration">
+      <span>{label}<output>{formatSec(durationMs)}</output></span>
+      <input type="range" aria-label={label} aria-valuetext={formatSec(durationMs)}
+        min={0} max={steps} step={1} value={currentStep}
+        disabled={disabled || steps === 0}
+        onChange={(event) => onChange(Math.min(maxMs, minMs + event.target.valueAsNumber * stepMs))} />
+    </label>
+  );
 }
 
 export const TimelineTrimBar: React.FC<TimelineTrimBarProps> = ({
@@ -43,6 +68,7 @@ export const TimelineTrimBar: React.FC<TimelineTrimBarProps> = ({
   isPlaying,
   isBusy,
   audioAccept = "audio/*,.mp3,.wav,.ogg,.m4a,.aac",
+  extraSource,
   showUrlInput = true,
   urlInput,
   onUrlInputChange,
@@ -50,6 +76,7 @@ export const TimelineTrimBar: React.FC<TimelineTrimBarProps> = ({
   onSelectAudioFile,
   onChangeRange,
   onChangeMaxWindowMs,
+  onChangeDuration,
   onTogglePlay,
   labels
 }) => {
@@ -235,12 +262,17 @@ export const TimelineTrimBar: React.FC<TimelineTrimBarProps> = ({
             />
           )}
 
-          <span data-testid="duration-readout" className="stik-duration-pill">
+          {!onChangeDuration && <span data-testid="duration-readout" className="stik-duration-pill">
             {formatSec(selectedMs)} / {formatSec(maxWindowMs)}
-          </span>
+          </span>}
           {renderDurationSwitch()}
         </div>
       )}
+      {hasAudio && onChangeDuration && labels.duration && (
+        <AudioDurationControl label={labels.duration} durationMs={selectedMs} maxMs={fullWindowMs}
+          disabled={isBusy} onChange={onChangeDuration} />
+      )}
+      {extraSource}
     </div>
   );
 };

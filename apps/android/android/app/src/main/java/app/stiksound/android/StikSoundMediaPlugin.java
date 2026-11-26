@@ -1,5 +1,6 @@
 package app.stiksound.android;
 
+import android.app.Activity;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.media.MediaExtractor;
@@ -7,10 +8,13 @@ import android.media.MediaFormat;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.os.Environment;
+import android.provider.DocumentsContract;
 import android.provider.MediaStore;
+import android.provider.OpenableColumns;
 import android.util.Base64;
 
 import androidx.annotation.OptIn;
+import androidx.activity.result.ActivityResult;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.util.UnstableApi;
@@ -25,6 +29,7 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.File;
@@ -39,6 +44,7 @@ import java.util.UUID;
 public final class StikSoundMediaPlugin extends Plugin {
     private static final int MAX_INPUT_BYTES = 2 * 1024 * 1024;
     private static final int MAX_MP4_BYTES = 16 * 1024 * 1024;
+    private static final String MP4_MIME = "video/mp4";
     private static final String GALLERY_PATH = Environment.DIRECTORY_MOVIES + "/StikSound/";
     private VideoExport activeExport;
     private Uri savedVideo;
@@ -137,27 +143,20 @@ public final class StikSoundMediaPlugin extends Plugin {
         Uri uri = null;
         var resolver = getContext().getContentResolver();
         try {
-            byte[] video = decode(call.getString("video"), MAX_MP4_BYTES);
-            requireMp4Header(video);
-            String name = "StikSound-" + UUID.randomUUID().toString().substring(0, 8) + ".mp4";
+            byte[] video = readVideo(call);
+            String name = newVideoName();
             ContentValues values = new ContentValues();
             values.put(MediaStore.Video.Media.DISPLAY_NAME, name);
-            values.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
+            values.put(MediaStore.Video.Media.MIME_TYPE, MP4_MIME);
             values.put(MediaStore.Video.Media.RELATIVE_PATH, GALLERY_PATH);
             values.put(MediaStore.Video.Media.IS_PENDING, 1);
             uri = resolver.insert(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
             if (uri == null) throw new IOException("Could not create the gallery entry.");
-            try (OutputStream stream = resolver.openOutputStream(uri)) {
-                if (stream == null) throw new IOException("Could not open the gallery entry.");
-                stream.write(video);
-            }
+            writeVideo(uri, video);
             ContentValues ready = new ContentValues();
             ready.put(MediaStore.Video.Media.IS_PENDING, 0);
             if (resolver.update(uri, ready, null, null) != 1) throw new IOException("Could not publish the video.");
-            savedVideo = uri;
-            JSObject result = new JSObject();
-            result.put("name", name);
-            call.resolve(result);
+            resolveSavedVideo(call, uri, name);
         } catch (Exception error) {
             if (uri != null) {
                 try {
@@ -171,19 +170,146 @@ public final class StikSoundMediaPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void stageVideoForPicker(PluginCall call) {
+        String token = UUID.randomUUID().toString();
+        File staged = stagedVideo(token);
+        try {
+            Files.write(staged.toPath(), readVideo(call));
+            JSObject response = new JSObject();
+            response.put("token", token);
+            call.resolve(response);
+        } catch (Exception error) {
+            staged.delete();
+            call.reject("Could not prepare the video for saving.", error);
+        }
+    }
+
+    @PluginMethod
+    public void saveVideoAs(PluginCall call) {
+        File staged = stagedVideo(call.getString("token"));
+        if (staged == null || !staged.isFile()) {
+            call.reject("The video is no longer available.");
+            return;
+        }
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(MP4_MIME)
+            .putExtra(Intent.EXTRA_TITLE, newVideoName());
+        getBridge().executeOnMainThread(() -> {
+            try {
+                // Capacitor saves this call's options as activity state. The token keeps MP4 bytes out of that state.
+                startActivityForResult(call, intent, "onVideoLocationSelected");
+            } catch (RuntimeException error) {
+                execute(staged::delete);
+                call.reject("Could not open the save dialog.", error);
+            }
+        });
+    }
+
+    @ActivityCallback
+    private void onVideoLocationSelected(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        File staged = stagedVideo(call.getString("token"));
+        if (result.getResultCode() != Activity.RESULT_OK) {
+            if (staged != null) execute(staged::delete);
+            JSObject response = new JSObject();
+            response.put("cancelled", true);
+            call.resolve(response);
+            return;
+        }
+        Intent data = result.getData();
+        Uri uri = data == null ? null : data.getData();
+        if (uri == null) {
+            if (staged != null) execute(staged::delete);
+            call.reject("No save destination was returned.");
+            return;
+        }
+
+        execute(() -> {
+            try {
+                if (staged == null || !staged.isFile()) throw new IOException("The staged video is missing.");
+                try (OutputStream stream = openVideoOutput(uri)) {
+                    Files.copy(staged.toPath(), stream);
+                }
+                resolveSavedVideo(call, uri, documentName(uri));
+            } catch (Exception error) {
+                try {
+                    DocumentsContract.deleteDocument(getContext().getContentResolver(), uri);
+                } catch (Exception cleanupError) {
+                    error.addSuppressed(cleanupError);
+                }
+                call.reject("Could not write the video to the chosen location.", error);
+            } finally {
+                if (staged != null) staged.delete();
+            }
+        });
+    }
+
+    private File stagedVideo(String token) {
+        if (token == null) return null;
+        try {
+            return new File(getContext().getCacheDir(), "picker-video-" + UUID.fromString(token) + ".mp4");
+        } catch (IllegalArgumentException error) {
+            return null;
+        }
+    }
+
+    private static String newVideoName() {
+        return "StikSound-" + UUID.randomUUID().toString().substring(0, 8) + ".mp4";
+    }
+
+    private static byte[] readVideo(PluginCall call) throws IOException {
+        byte[] video = decode(call.getString("video"), MAX_MP4_BYTES);
+        requireMp4Header(video);
+        return video;
+    }
+
+    private void writeVideo(Uri uri, byte[] video) throws IOException {
+        try (OutputStream stream = openVideoOutput(uri)) {
+            stream.write(video);
+        }
+    }
+
+    private OutputStream openVideoOutput(Uri uri) throws IOException {
+        OutputStream stream = getContext().getContentResolver().openOutputStream(uri, "w");
+        if (stream == null) throw new IOException("Could not open the selected file.");
+        return stream;
+    }
+
+    private String documentName(Uri uri) {
+        try (var cursor = getContext().getContentResolver().query(
+            uri, new String[] { OpenableColumns.DISPLAY_NAME }, null, null, null
+        )) {
+            if (cursor != null && cursor.moveToFirst()) {
+                return cursor.getString(0);
+            }
+        } catch (RuntimeException ignored) {
+            // Some providers only support access to the contents of the new file.
+        }
+        return null;
+    }
+
+    private void resolveSavedVideo(PluginCall call, Uri uri, String name) {
+        savedVideo = uri;
+        JSObject result = new JSObject();
+        result.put("name", name);
+        call.resolve(result);
+    }
+
+    @PluginMethod
     public void openSavedVideo(PluginCall call) {
         if (savedVideo == null) {
             call.reject("Save a video first.");
             return;
         }
         Intent intent = new Intent(Intent.ACTION_VIEW)
-            .setDataAndType(savedVideo, "video/mp4")
+            .setDataAndType(savedVideo, MP4_MIME)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try {
             getActivity().startActivity(intent);
             call.resolve();
         } catch (RuntimeException error) {
-            call.reject("Could not open the gallery video.", error);
+            call.reject("Could not open the saved video.", error);
         }
     }
 

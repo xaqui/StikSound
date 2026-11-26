@@ -97,6 +97,22 @@ export class ProjectController {
     private readonly providers: SoundProvider[] = []
   ) {}
 
+  public removeAudio(state: ProjectWorkspaceState): ProjectWorkspaceState {
+    const assets = new Map(state.assets);
+    for (const audio of state.manifest.audios) assets.delete(audio.file);
+    return {
+      assets,
+      waveformPeaks: null,
+      manifest: {
+        ...state.manifest,
+        project: { ...state.manifest.project, updated_at: nowUtcIso() },
+        audios: [],
+        associations: [],
+        active_association_id: null
+      }
+    };
+  }
+
   public async importSticker(
     state: ProjectWorkspaceState,
     bytes: Uint8Array,
