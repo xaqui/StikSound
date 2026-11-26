@@ -4,16 +4,17 @@
 
 # StikSound
 
-**Crea stickers con sonido de hasta 5 o 10 segundos (con switch en pantalla) a partir de un PNG, JPG, WebP o GIF animado: pega tu sticker, elige un audio local o un enlace de MyInstants, recorta el fragmento exacto y exporta todo localmente.**
+**Crea stickers con sonido de hasta 10 segundos. Elige una imagen y un audio, recorta el fragmento y genera un video. En Android puedes importar audio desde YouTube y enviar el sticker a tu propio chat de WhatsApp.**
 
 [![Usar en la Web](https://img.shields.io/badge/Usar%20en%20la%20Web-GitHub%20Pages-0ea5e9?style=for-the-badge&logo=githubpages&logoColor=white)](https://silverfeit.github.io/StikSound/)
+[![Descargar APK](https://img.shields.io/badge/Android-APK%201.1.7-25D366?style=for-the-badge&logo=android&logoColor=white)](https://github.com/xaqui/StikSound/releases/download/android-v1.1.7/StikSound-Android-1.1.7.apk)
 [![Descargar](https://img.shields.io/github/v/release/SilverFeit/StikSound?style=for-the-badge&label=Descargar&color=25D366)](https://github.com/SilverFeit/StikSound/releases/latest)
 
-[![Platforms](https://img.shields.io/badge/Platforms-Web%20%7C%20Windows%20%7C%20macOS%20%7C%20Chrome-25D366?style=flat-square)](#usar-en-la-web-vs-instalar)
+[![Platforms](https://img.shields.io/badge/Platforms-Android%20%7C%20Web%20%7C%20Windows%20%7C%20macOS%20%7C%20Chrome-25D366?style=flat-square)](#usar-en-la-web-vs-instalar)
 [![Local Processing](https://img.shields.io/badge/Procesamiento-100%25%20local-10b981?style=flat-square)](#privacidad-y-seguridad)
 [![License](https://img.shields.io/badge/License-MIT%20OR%20Apache--2.0-6366f1?style=flat-square)](LICENSE-MIT)
 
-[**Usar en la Web**](https://silverfeit.github.io/StikSound/) · [**Descargar**](https://github.com/SilverFeit/StikSound/releases/latest) · [**Guía de uso**](#guía-de-uso-paso-a-paso) · [**Cómo funciona internamente**](#cómo-funciona-internamente) · [**Desarrollo**](#desarrollo)
+[**Usar en la Web**](https://silverfeit.github.io/StikSound/) · [**Android**](#android) · [**Escritorio y extensión**](https://github.com/SilverFeit/StikSound/releases/latest) · [**Guía de uso**](#guía-de-uso-paso-a-paso) · [**Cómo funciona internamente**](#cómo-funciona-internamente) · [**Desarrollo**](#desarrollo)
 
 </div>
 
@@ -28,38 +29,42 @@ Puedes usar **StikSound directamente desde el navegador** sin instalar nada (fun
 >
 > **¿Quieres pegar enlaces directos de MyInstants?** Por seguridad de los navegadores (CORS), MyInstants bloquea la descarga directa desde páginas web. Para usar enlaces de MyInstants **toca instalar** la [app de escritorio (Windows/macOS) o la extensión de Chrome](https://github.com/SilverFeit/StikSound/releases/latest) — o bien descargar primero el MP3 desde MyInstants y elegirlo manualmente en la web.
 
-| Característica | 🌐 Versión Web (GitHub Pages) | 💻 App Escritorio / 🧩 Extensión Chrome |
-| --- | :---: | :---: |
-| **Instalación requerida** | ❌ Ninguna ([abrir ahora](https://silverfeit.github.io/StikSound/)) | ✅ [Descargar release](https://github.com/SilverFeit/StikSound/releases/latest) |
-| **Procesamiento 100% local** | ✅ | ✅ |
-| **Stickers PNG / JPG / WebP / GIF** | ✅ | ✅ |
-| **Videos cortos (`MP4`, `MOV`, `WebM`) como sticker** | ✅ | — |
-| **Switch de duración `5s \| 10s`** | ✅ | ✅ |
-| **Audios locales descargados** | ✅ | ✅ |
-| **Pegar enlaces directos de MyInstants** | ❌ *(descarga el MP3 primero)* | ✅ |
-| **WebM con transparencia** | ❌ *(solo MP4 en móvil/web)* | ✅ |
+| Característica | 🌐 Web (GitHub Pages) | 🤖 Android | 💻 Escritorio / 🧩 Extensión Chrome |
+| --- | :---: | :---: | :---: |
+| **Instalación** | [Abrir en el navegador](https://silverfeit.github.io/StikSound/) | [Instalar el APK](#android) | [Descargar release](https://github.com/SilverFeit/StikSound/releases/latest) |
+| **Edición y codificación locales** | ✅ | ✅ | ✅ |
+| **Imágenes de entrada** | PNG, JPG, WebP, GIF | PNG, JPG, WebP estático | PNG, JPG, WebP, GIF |
+| **Videos cortos (`MP4`, `MOV`, `WebM`) como entrada** | ✅ | — | — |
+| **Duración del recorte** | Máximo de 5 o 10 s | Ajustable de 0,1 a 10 s | Máximo de 5 o 10 s |
+| **Archivos de audio locales** | ✅ | MP3, WAV, M4A | ✅ |
+| **Importar audio de YouTube** | — | ✅ | — |
+| **Pegar enlaces directos de MyInstants** | ❌ *(descarga el MP3 primero)* | — | ✅ |
+| **Enviar un sticker con sonido a tu propio chat de WhatsApp** | — | ✅ | — |
+| **WebM con transparencia** | ❌ *(solo MP4 en móvil/web)* | — | ✅ |
 
 ---
 
 ## Qué hace StikSound
 
-StikSound combina **una imagen cuadrada** y **un fragmento de audio** en un archivo descargable o copiable. El máximo de ese fragmento se elige con el botón `5s | 10s` (por defecto, 10 segundos). Está pensado para preparar stickers con sonido para WhatsApp sin usar editores de video complejos y sin subir tus archivos a un servicio externo.
+StikSound combina **una imagen cuadrada** y **un fragmento de audio** en un archivo descargable o copiable. En Android puedes ajustar la duración hasta 10 segundos. En web, escritorio y la extensión puedes elegir el máximo con el botón `5s | 10s` (por defecto, 10 segundos).
 
-Concretamente permite:
+Según la plataforma, permite:
 
 - Usar stickers o memes en **PNG, JPG/JPEG, WebP o GIF**.
 - Trabajar con **GIF animados**, reproduciéndolos en bucle durante el fragmento exportado.
 - Agregar audio desde un archivo local **MP3, WAV, OGG, M4A o AAC**.
 - Pegar un enlace de **MyInstants** y descargar ese sonido de forma validada.
-- Seleccionar un fragmento de audio de **0,1 a 5 o 10 segundos** usando el selector integrado `5s | 10s`.
+- Seleccionar un fragmento de audio de **0,1 a 10 segundos**.
 - Exportar un **MP4 compatible**, un **WebM con transparencia**, un **paquete ZIP** o un **WebP estático**.
 - Guardar y reabrir proyectos `.stiksound.zip` con la imagen, el audio y la configuración del recorte.
 
-> **Nota importante sobre WhatsApp:** El MP4 exportado es un video, no un sticker. Pegarlo en el chat lo envía como video y no lo agrega a los stickers. En algunas cuentas de la beta de Android se puede probar Crear sticker eligiendo ese video en la galería; la duración y el audio los decide WhatsApp, y esa beta no está documentada de forma oficial. El perfil `native-sound-sticker` sigue deshabilitado.
+> En Android, **Generar MP4** prepara el video. Para recibir el sticker con sonido en tu propio chat, elige **Enviar a WhatsApp**. Puedes marcarlo como favorito desde WhatsApp si tu cliente admite la reproducción de stickers con sonido.
 
 ---
 
 ## Guía de uso paso a paso
+
+Estos pasos describen el editor web, de escritorio y de la extensión. El flujo móvil está en la [guía de Android](apps/android/README.md).
 
 ### 1. Carga el sticker
 
@@ -262,6 +267,7 @@ Al abrirlo se validan las rutas internas para impedir entradas maliciosas como `
 
 ```text
 apps/
+  android/       App Android con Capacitor, Media3 y envío a WhatsApp
   desktop/       App Tauri para Windows/macOS
   extension/     Extensión Chrome Manifest V3
   web/           App Web / PWA desplegada en GitHub Pages
@@ -278,11 +284,23 @@ crates/
 docs/            Requisitos, arquitectura, especificaciones y decisiones
 ```
 
-La idea principal es que la UI no contiene reglas de negocio: React llama a casos de uso de `packages/core`, y esos casos de uso delegan el trabajo de medios en un motor intercambiable (`WebMediaEngine` o componentes Rust en desktop).
+React llama a los casos de uso de `packages/core`, que delegan el trabajo de medios en el motor de cada plataforma. Android usa Media3 para generar el MP4 y herramientas nativas para importar audio de YouTube y preparar el sticker con sonido.
 
 ---
 
 ## Instalación
+
+### Android
+
+El APK 1.1.7 es una compilación de prueba para **Android 10 o posterior** en `arm64-v8a` y `x86_64`. [Descargar APK](https://github.com/xaqui/StikSound/releases/download/android-v1.1.7/StikSound-Android-1.1.7.apk) · [Ver release](https://github.com/xaqui/StikSound/releases/tag/android-v1.1.7)
+
+1. Abre el APK en el teléfono para instalar StikSound.
+2. Elige una imagen PNG, JPG o WebP estática y un audio local, o pega un enlace en **Desde YouTube**. Ajusta el inicio y la duración del recorte.
+3. Pulsa **Generar MP4**. Puedes guardar el video en la galería o elegir una carpeta y un nombre.
+4. Para recibir el sticker con sonido, pulsa **Enviar a WhatsApp**. La primera vez, usa **Generar código** y **Copiar código**, y pégalo en **Dispositivos vinculados → Vincular dispositivo → Vincular con número de teléfono** en WhatsApp.
+5. Pulsa **Enviar a mi chat** y abre tu chat en WhatsApp para escuchar el sticker.
+
+Consulta la [guía de Android](apps/android/README.md) para ver los límites de YouTube, la vinculación paso a paso y cómo compilar el APK.
 
 ### Windows y macOS
 
@@ -309,7 +327,8 @@ En macOS, si aparece el aviso de desarrollador no verificado, haz clic derecho s
 
 - No existe un servidor de StikSound que reciba tus imágenes o audios.
 - El procesamiento de medios se hace localmente en la app o en la pestaña de la extensión.
-- La única descarga de red integrada es MyInstants, y solo cuando pegas explícitamente un enlace.
+- Las descargas se inician al cargar un enlace de MyInstants en escritorio o en la extensión, o uno de YouTube en Android.
+- El envío desde Android usa una sesión vinculada de WhatsApp no oficial. StikSound guarda la sesión en el almacenamiento privado de la app y envía el sticker a tu propio chat tras tu confirmación.
 - MyInstants está restringido por política de URLs:
   - solo HTTPS;
   - solo `myinstants.com` y `www.myinstants.com`;
@@ -383,6 +402,10 @@ npx tauri dev
 cd apps/desktop
 npx tauri build
 ```
+
+### Compilar la app Android
+
+La [guía de compilación para Android](apps/android/README.md#compilar-el-apk) incluye los requisitos y los comandos para preparar FFmpeg, QuickJS, el cliente vinculado y el APK.
 
 ---
 
