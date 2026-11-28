@@ -8,13 +8,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sync/atomic"
 	"time"
 
 	_ "github.com/mattn/go-sqlite3"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/store/sqlstore"
-	waEvents "go.mau.fi/whatsmeow/types/events"
 )
 
 type request struct {
@@ -145,14 +143,6 @@ func pair(ctx context.Context, client *whatsmeow.Client, phone string, encoder *
 	if !phonePattern.MatchString(phone) {
 		return reply{Error: "invalid-phone"}
 	}
-	var disconnected atomic.Bool
-	// Observe this before attaching the QR channel, which folds disconnects into "timeout".
-	handler := client.AddEventHandler(func(event any) {
-		if _, ok := event.(*waEvents.Disconnected); ok {
-			disconnected.Store(true)
-		}
-	})
-	defer client.RemoveEventHandler(handler)
 	events, err := client.GetQRChannel(ctx)
 	if err != nil || client.ConnectContext(ctx) != nil {
 		return reply{Error: "network"}
@@ -184,9 +174,6 @@ func pair(ctx context.Context, client *whatsmeow.Client, phone string, encoder *
 			case "success":
 				return reply{State: "linked"}
 			case "timeout":
-				if disconnected.Load() {
-					return reply{Error: "link-interrupted"}
-				}
 				return reply{Error: "expired"}
 			default:
 				return reply{Error: "link-failed"}

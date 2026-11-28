@@ -9,7 +9,6 @@ const whatsapp = registerPlugin<{
   getLinkStatus(): Promise<LinkState>;
   beginLink(input: { phone: string }): Promise<LinkState>;
   cancelLink(): Promise<void>;
-  copyLinkCode(input: { code: string }): Promise<void>;
   unlink(): Promise<LinkState>;
   sendToSelf(input: { video: string; durationMs: number }): Promise<{ state: "accepted" | "delivered" }>;
   openWhatsApp(): Promise<void>;
@@ -20,11 +19,8 @@ const COPY = {
     heading: "Enviar a WhatsApp",
     close: "Cerrar",
     phone: "Tu número con prefijo internacional",
-    beforeLink: "Puedes dejar WhatsApp en la pantalla que pide el código antes de generarlo.",
     link: "Generar código",
     code: "Código de vinculación",
-    copyCode: "Copiar código",
-    copied: "Código copiado",
     howTo: "En WhatsApp ve a Dispositivos vinculados → Vincular dispositivo → Vincular con número de teléfono e introduce este código.",
     waiting: "Esperando confirmación en WhatsApp…",
     loading: "Conectando…",
@@ -39,8 +35,6 @@ const COPY = {
       "invalid-phone": "Introduce tu número completo con el prefijo del país.",
       "link-failed": "No se pudo vincular. Genera un código nuevo e inténtalo de nuevo.",
       "expired": "El código caducó. Genera uno nuevo.",
-      "link-interrupted": "La conexión se interrumpió antes de confirmar la vinculación. Genera un código nuevo.",
-      "copy-failed": "No se pudo copiar el código.",
       "not-linked": "La sesión ya no está vinculada. Vincula tu cuenta de nuevo.",
       "not-installed": "WhatsApp no está instalado en este teléfono.",
       "network": "No se pudo conectar con WhatsApp. Comprueba tu conexión.",
@@ -55,11 +49,8 @@ const COPY = {
     heading: "Send to WhatsApp",
     close: "Close",
     phone: "Your phone number with country code",
-    beforeLink: "You can open the code-entry screen in WhatsApp before generating a code.",
     link: "Generate code",
     code: "Linking code",
-    copyCode: "Copy code",
-    copied: "Code copied",
     howTo: "In WhatsApp, go to Linked devices → Link a device → Link with phone number, then enter this code.",
     waiting: "Waiting for confirmation in WhatsApp…",
     loading: "Connecting…",
@@ -74,8 +65,6 @@ const COPY = {
       "invalid-phone": "Enter your full phone number with its country code.",
       "link-failed": "Couldn't link your account. Generate a new code and try again.",
       "expired": "The code expired. Generate a new one.",
-      "link-interrupted": "The connection closed before linking was confirmed. Generate a new code.",
-      "copy-failed": "Couldn't copy the code.",
       "not-linked": "This device is no longer linked. Link your account again.",
       "not-installed": "WhatsApp isn't installed on this phone.",
       "network": "Couldn't connect to WhatsApp. Check your connection.",
@@ -105,7 +94,6 @@ export function WhatsAppSendAction({ artifact, locale, disabled }: {
   const [state, setState] = useState<LinkState["state"]>("unlinked");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
-  const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState<"connecting" | "sending" | null>(null);
   const [error, setError] = useState<ErrorCode | null>(null);
   const [delivery, setDelivery] = useState<"accepted" | "delivered" | null>(null);
@@ -114,18 +102,13 @@ export function WhatsAppSendAction({ artifact, locale, disabled }: {
   useEffect(() => {
     if (state !== "pending") return;
     let stopped = false;
-    let checking = false;
     let timer: number;
     async function check() {
-      if (stopped || checking || document.hidden) return;
-      window.clearTimeout(timer);
-      checking = true;
       try {
         const result = await whatsapp.getLinkStatus();
         if (stopped) return;
         if (result.state === "pending") {
-          if (result.code) setCode(result.code);
-          if (!document.hidden) timer = window.setTimeout(check, 1200);
+          timer = window.setTimeout(check, 1200);
         } else {
           setCode("");
           setState(result.state);
@@ -135,16 +118,12 @@ export function WhatsAppSendAction({ artifact, locale, disabled }: {
         setCode("");
         setState("unlinked");
         setError(failureCode(failure));
-      } finally {
-        checking = false;
       }
     }
-    document.addEventListener("visibilitychange", check);
-    void check();
+    timer = window.setTimeout(check, 1200);
     return () => {
       stopped = true;
       window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", check);
     };
   }, [state]);
 
@@ -155,7 +134,6 @@ export function WhatsAppSendAction({ artifact, locale, disabled }: {
     try {
       const status = await whatsapp.getLinkStatus();
       setState(status.state);
-      setCode(status.state === "pending" ? status.code ?? "" : "");
     } catch (failure) {
       setError(failureCode(failure));
     } finally {
@@ -188,7 +166,6 @@ export function WhatsAppSendAction({ artifact, locale, disabled }: {
     }
     setError(null);
     setBusy("connecting");
-    setCopied(false);
     try {
       const result = await whatsapp.beginLink({ phone: normalized });
       setState(result.state);
@@ -198,16 +175,6 @@ export function WhatsAppSendAction({ artifact, locale, disabled }: {
       setError(failureCode(failure));
     } finally {
       setBusy(null);
-    }
-  }
-
-  async function copyCode() {
-    setError(null);
-    try {
-      await whatsapp.copyLinkCode({ code });
-      setCopied(true);
-    } catch (failure) {
-      setError(failureCode(failure));
     }
   }
 
@@ -256,15 +223,11 @@ export function WhatsAppSendAction({ artifact, locale, disabled }: {
         </header>
         {state === "unlinked" && (
           <form className="stik-youtube-form" onSubmit={(event) => { event.preventDefault(); void startLink(); }}>
-            <small>{copy.beforeLink}</small>
             <label htmlFor="stik-whatsapp-phone">{copy.phone}</label>
             <input id="stik-whatsapp-phone" type="tel" inputMode="tel" autoComplete="tel"
               value={phone} required maxLength={24} disabled={!!busy}
               onChange={(event) => setPhone(event.target.value)} />
-            <div className="stik-youtube-actions">
-              <button type="button" className="stik-pill-btn" disabled={!!busy} onClick={open}>{copy.open}</button>
-              <button type="submit" className="stik-pill-btn stik-pill-accent" disabled={!!busy}>{copy.link}</button>
-            </div>
+            <button type="submit" className="stik-pill-btn stik-pill-accent" disabled={!!busy}>{copy.link}</button>
           </form>
         )}
         {state === "pending" && (
@@ -272,7 +235,6 @@ export function WhatsAppSendAction({ artifact, locale, disabled }: {
             <p>{copy.howTo}</p>
             {code && <output className="stik-whatsapp-code" aria-label={copy.code}>{code}</output>}
             <div className="stik-youtube-actions">
-              {code && <button type="button" className="stik-pill-btn" onClick={copyCode}>{copied ? copy.copied : copy.copyCode}</button>}
               <button type="button" className="stik-pill-btn stik-pill-accent" onClick={open}>{copy.open}</button>
             </div>
           </>
