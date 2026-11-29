@@ -73,6 +73,7 @@ createRoot(document.getElementById("root")!).render(
     platform={{ galleryExport: true, myInstantsUrl: false, transparentVideo: false }}
     labelOverrides={labels}
     renderExtraAudioSource={renderYoutubePicker}
+    renderAccountAction={(language, disabled) => <WhatsAppSendAction locale={language} disabled={disabled} />}
     renderReadyVideoActions={(artifact, language, disabled) =>
       <WhatsAppSendAction artifact={artifact} locale={language} disabled={disabled} />}
   />
