@@ -8,7 +8,9 @@ Cuando tu cuenta de WhatsApp tenga habilitado **Audio** en el creador de sticker
 
 ## Enviar desde StikSound
 
-Tras **Generar MP4**, elige **Enviar a WhatsApp**. Abre **WhatsApp → Dispositivos vinculados → Vincular dispositivo → Vincular con número de teléfono** y deja abierta la pantalla del código. Regresa a StikSound, introduce tu número con prefijo internacional y pulsa **Generar código**. Selecciona y copia el código que aparece, y pégalo en WhatsApp. Una vez vinculada la cuenta, regresa a StikSound y pulsa **Enviar a mi chat**. Durante el envío puedes abrir tu chat en WhatsApp para recibir el sticker y guardarlo como favorito. StikSound espera hasta 30 segundos después de la aceptación del servidor para que tu teléfono confirme la entrega.
+Puedes vincular tu cuenta desde **Vincular WhatsApp** en la pantalla principal. En WhatsApp ve a **Dispositivos vinculados → Vincular dispositivo → Vincular con número de teléfono** y deja abierta la pantalla del código. Regresa a StikSound, introduce tu número con prefijo internacional y pulsa **Generar código**. Selecciona y copia el código que aparece, y pégalo en WhatsApp.
+
+Una vez vinculada la cuenta, pulsa **Generar MP4** y elige **Enviar a WhatsApp → Enviar a mi chat**. Durante el envío puedes abrir tu chat en WhatsApp para recibir el sticker y guardarlo como favorito. StikSound espera hasta 30 segundos después de la aceptación del servidor para que tu teléfono confirme la entrega.
 
 StikSound se vincula como un cliente de WhatsApp no oficial. La app conserva la sesión en su almacenamiento privado y solo envía a tu propio chat cuando pulsas el botón. Puedes cerrar esa sesión en **Desvincular** o en **Dispositivos vinculados** de WhatsApp. Tu cliente de WhatsApp debe admitir la reproducción de stickers con sonido. [Vinculación por código](https://faq.whatsapp.com/1324084875126592)
 
@@ -52,4 +54,4 @@ La interfaz se empaqueta dentro de la aplicación. Media3 genera un MP4 de 512 �
 4. Repite con 10 segundos en modo avión.
 5. Carga un video corto con **Desde YouTube**, elige una duración de 6,2 segundos, mueve el inicio, escucha el tramo y aplica el recorte. Genera el video y comprueba que el MP4 contiene el tramo seleccionado.
 6. Comprueba que los videos aparecen en el selector de **Crear sticker** de WhatsApp. En cuentas que ya tengan el botón **Audio**, conserva el audio original y prueba a reproducir el sticker en un segundo teléfono.
-7. En **Enviar a WhatsApp**, vincula la app con una cuenta de prueba y confirma **Enviar a mi chat**. Comprueba que aparece un sticker con icono de sonido y que puedes escucharlo. Luego comprueba que **Desvincular** retira la sesión.
+7. Usa **Vincular WhatsApp** para vincular una cuenta de prueba antes de generar un MP4. Después de generarlo, pulsa **Enviar a WhatsApp → Enviar a mi chat**. Comprueba que aparece un sticker con icono de sonido y que puedes escucharlo. Luego comprueba que **Desvincular** retira la sesión.

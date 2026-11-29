@@ -7,7 +7,7 @@
 **Crea stickers con sonido de hasta 10 segundos. Elige una imagen y un audio, recorta el fragmento y genera un video. En Android puedes importar audio desde YouTube y enviar el sticker a tu propio chat de WhatsApp.**
 
 [![Usar en la Web](https://img.shields.io/badge/Usar%20en%20la%20Web-GitHub%20Pages-0ea5e9?style=for-the-badge&logo=githubpages&logoColor=white)](https://silverfeit.github.io/StikSound/)
-[![Descargar APK](https://img.shields.io/badge/Android-APK%201.1.8-25D366?style=for-the-badge&logo=android&logoColor=white)](https://github.com/xaqui/StikSound/releases/download/android-v1.1.8/StikSound-Android-1.1.8.apk)
+[![Descargar APK](https://img.shields.io/badge/Android-APK%201.1.9-25D366?style=for-the-badge&logo=android&logoColor=white)](https://github.com/xaqui/StikSound/releases/download/android-v1.1.9/StikSound-Android-1.1.9.apk)
 [![Descargar](https://img.shields.io/github/v/release/SilverFeit/StikSound?style=for-the-badge&label=Descargar&color=25D366)](https://github.com/SilverFeit/StikSound/releases/latest)
 
 [![Platforms](https://img.shields.io/badge/Platforms-Android%20%7C%20Web%20%7C%20Windows%20%7C%20macOS%20%7C%20Chrome-25D366?style=flat-square)](#usar-en-la-web-vs-instalar)
@@ -292,13 +292,13 @@ React llama a los casos de uso de `packages/core`, que delegan el trabajo de med
 
 ### Android
 
-El APK 1.1.8 es una compilación de prueba para **Android 10 o posterior** en `arm64-v8a` y `x86_64`. [Descargar APK](https://github.com/xaqui/StikSound/releases/download/android-v1.1.8/StikSound-Android-1.1.8.apk) · [Ver release](https://github.com/xaqui/StikSound/releases/tag/android-v1.1.8)
+El APK 1.1.9 es una compilación de prueba para **Android 10 o posterior** en `arm64-v8a` y `x86_64`. [Descargar APK](https://github.com/xaqui/StikSound/releases/download/android-v1.1.9/StikSound-Android-1.1.9.apk) · [Ver release](https://github.com/xaqui/StikSound/releases/tag/android-v1.1.9)
 
 1. Abre el APK en el teléfono para instalar StikSound.
 2. Elige una imagen PNG, JPG o WebP estática y un audio local, o pega un enlace en **Desde YouTube**. Ajusta el inicio y la duración del recorte.
 3. Pulsa **Generar MP4**. Puedes guardar el video en la galería o elegir una carpeta y un nombre.
-4. Para recibir el sticker con sonido, pulsa **Enviar a WhatsApp**. La primera vez, pulsa **Generar código**, selecciona y copia el código, y pégalo en **Dispositivos vinculados → Vincular dispositivo → Vincular con número de teléfono** en WhatsApp.
-5. Pulsa **Enviar a mi chat** y abre tu chat en WhatsApp para escuchar el sticker.
+4. Si aún no has vinculado tu cuenta, abre **Vincular WhatsApp** y pulsa **Generar código**. Selecciona y copia el código, y pégalo en **Dispositivos vinculados → Vincular dispositivo → Vincular con número de teléfono** en WhatsApp.
+5. Para recibir el sticker con sonido, pulsa **Enviar a WhatsApp → Enviar a mi chat** y abre tu chat en WhatsApp.
 
 Consulta la [guía de Android](apps/android/README.md) para ver los límites de YouTube, la vinculación paso a paso y cómo compilar el APK.
 
