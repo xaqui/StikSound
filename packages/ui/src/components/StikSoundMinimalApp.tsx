@@ -74,6 +74,7 @@ export interface StikSoundMinimalAppProps {
   platform?: PlatformOptions;
   labelOverrides?: Partial<Record<LocaleCode, Partial<UiLabels>>>;
   renderExtraAudioSource?(props: ExtraAudioSourceProps): React.ReactNode;
+  renderAccountAction?(locale: LocaleCode, disabled: boolean): React.ReactNode;
   renderReadyVideoActions?(artifact: ExportArtifact, locale: LocaleCode, disabled: boolean): React.ReactNode;
 }
 
@@ -105,6 +106,7 @@ export const StikSoundMinimalApp: React.FC<StikSoundMinimalAppProps> = ({
   platform,
   labelOverrides,
   renderExtraAudioSource,
+  renderAccountAction,
   renderReadyVideoActions
 }) => {
   const galleryExport = platform?.galleryExport === true;
@@ -641,6 +643,7 @@ export const StikSoundMinimalApp: React.FC<StikSoundMinimalAppProps> = ({
         </button>
 
         <div className="stik-right-actions">
+          {renderAccountAction?.(locale, isBusy)}
           <button
             type="button"
             data-testid="overflow-menu-btn"

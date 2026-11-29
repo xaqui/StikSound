@@ -31,15 +31,30 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class StikSoundWhatsAppPlugin extends Plugin {
     private static final int MAX_MP4_BASE64 = 28_000_000;
     private final java.util.concurrent.ExecutorService worker = Executors.newSingleThreadExecutor();
-    private final java.util.concurrent.ExecutorService pairMonitor = Executors.newSingleThreadExecutor();
-    private final java.util.concurrent.ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor();
-    private final AtomicReference<Exchange> pairing = new AtomicReference<>();
-    private final AtomicReference<JSObject> pairingResult = new AtomicReference<>();
+    private static final java.util.concurrent.ExecutorService pairMonitor = Executors.newSingleThreadExecutor();
+    private static final java.util.concurrent.ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor();
+    private static final AtomicReference<Exchange> pairing = new AtomicReference<>();
+    private static final AtomicReference<JSObject> pairingResult = new AtomicReference<>();
+
+    private static final java.util.concurrent.atomic.AtomicBoolean pairingStarting = new java.util.concurrent.atomic.AtomicBoolean();
+    private static final Object pairingLock = new Object();
+
+    static void abortPairing() {
+        synchronized (pairingLock) {
+            Exchange active = pairing.getAndSet(null);
+            if (active != null) active.stop();
+            pairingResult.set(new JSObject().put("error", "link-failed"));
+        }
+    }
+
+    private void stopPairingService() {
+        getContext().getApplicationContext().stopService(new Intent(getContext(), WhatsAppPairingService.class));
+    }
 
     @PluginMethod
     public void getLinkStatus(PluginCall call) {
         worker.execute(() -> {
-            if (pairing.get() != null) {
+            if (pairingStarting.get() || pairing.get() != null) {
                 call.resolve(new JSObject().put("state", "pending"));
                 return;
             }
@@ -56,11 +71,18 @@ public final class StikSoundWhatsAppPlugin extends Plugin {
             reject(call, "invalid-phone");
             return;
         }
+        if (pairing.get() != null || !pairingStarting.compareAndSet(false, true)) {
+            reject(call, "busy");
+            return;
+        }
+        try {
+            getContext().startForegroundService(new Intent(getContext(), WhatsAppPairingService.class));
+        } catch (Exception error) {
+            pairingStarting.set(false);
+            reject(call, "link-failed");
+            return;
+        }
         worker.execute(() -> {
-            if (pairing.get() != null) {
-                reject(call, "busy");
-                return;
-            }
             pairingResult.set(null);
             Exchange exchange = null;
             try {
@@ -78,6 +100,9 @@ public final class StikSoundWhatsAppPlugin extends Plugin {
             } catch (Exception error) {
                 if (exchange != null) exchange.close();
                 reject(call, "link-failed");
+            } finally {
+                pairingStarting.set(false);
+                if (pairing.get() == null) stopPairingService();
             }
         });
     }
@@ -90,9 +115,13 @@ public final class StikSoundWhatsAppPlugin extends Plugin {
             result = new JSObject().put("error", "link-failed");
         }
         final JSObject outcome = result;
-        worker.execute(() -> {
-            if (pairing.compareAndSet(active, null)) pairingResult.set(outcome);
-        });
+        synchronized (pairingLock) {
+            if (pairing.get() == active) {
+                pairingResult.set(outcome);
+                pairing.set(null);
+                stopPairingService();
+            }
+        }
     }
 
     @PluginMethod
@@ -101,6 +130,7 @@ public final class StikSoundWhatsAppPlugin extends Plugin {
             Exchange active = pairing.getAndSet(null);
             pairingResult.set(null);
             if (active != null) active.stop();
+            stopPairingService();
             call.resolve();
         });
     }
@@ -233,11 +263,8 @@ public final class StikSoundWhatsAppPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
-        Exchange active = pairing.getAndSet(null);
-        if (active != null) active.stop();
-        pairMonitor.shutdown();
+        // Pairing is process-scoped and must survive Activity recreation.
         worker.shutdown();
-        watchdog.shutdown();
     }
 
     private static final class Exchange implements AutoCloseable {
