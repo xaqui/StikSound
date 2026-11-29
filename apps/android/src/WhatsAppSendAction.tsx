@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { registerPlugin } from "@capacitor/core";
 import type { ExportArtifact, LocaleCode } from "@stiksound/core";
 import { toBase64 } from "./android-media";
@@ -17,6 +17,9 @@ const whatsapp = registerPlugin<{
 const COPY = {
   es: {
     heading: "Enviar a WhatsApp",
+    account: "Vincular WhatsApp",
+    linked: "WhatsApp vinculado",
+    linkedHint: "Tu sesión está guardada. Puedes enviar stickers cuando quieras.",
     close: "Cerrar",
     phone: "Tu número con prefijo internacional",
     link: "Generar código",
@@ -47,6 +50,9 @@ const COPY = {
   },
   en: {
     heading: "Send to WhatsApp",
+    account: "Link WhatsApp",
+    linked: "WhatsApp linked",
+    linkedHint: "Your session is saved. You can send stickers whenever you want.",
     close: "Close",
     phone: "Your phone number with country code",
     link: "Generate code",
@@ -85,7 +91,7 @@ function failureCode(error: unknown): ErrorCode {
 }
 
 export function WhatsAppSendAction({ artifact, locale, disabled }: {
-  artifact: ExportArtifact;
+  artifact?: ExportArtifact;
   locale: LocaleCode;
   disabled: boolean;
 }) {
@@ -97,7 +103,22 @@ export function WhatsAppSendAction({ artifact, locale, disabled }: {
   const [busy, setBusy] = useState<"connecting" | "sending" | null>(null);
   const [error, setError] = useState<ErrorCode | null>(null);
   const [delivery, setDelivery] = useState<"accepted" | "delivered" | null>(null);
-  const durationMs = artifact.durationMs;
+  const durationMs = artifact?.durationMs;
+  const id = useId();
+  const heading = artifact ? copy.heading : copy.account;
+
+  useEffect(() => {
+    if (artifact) return;
+    let active = true;
+    const refresh = () => {
+      if (dialog.current?.open || document.visibilityState === "hidden") return;
+      void whatsapp.getLinkStatus().then(result => { if (active && !dialog.current?.open) setState(result.state); }).catch(() => {});
+    };
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("stiksound-whatsapp-status", refresh);
+    return () => { active = false; document.removeEventListener("visibilitychange", refresh); window.removeEventListener("stiksound-whatsapp-status", refresh); };
+  }, [artifact]);
 
   useEffect(() => {
     if (state !== "pending") return;
@@ -112,6 +133,7 @@ export function WhatsAppSendAction({ artifact, locale, disabled }: {
         } else {
           setCode("");
           setState(result.state);
+          window.dispatchEvent(new Event("stiksound-whatsapp-status"));
         }
       } catch (failure) {
         if (stopped) return;
@@ -185,6 +207,7 @@ export function WhatsAppSendAction({ artifact, locale, disabled }: {
       const result = await whatsapp.unlink();
       setDelivery(null);
       setState(result.state);
+      window.dispatchEvent(new Event("stiksound-whatsapp-status"));
     } catch (failure) {
       setError(failureCode(failure));
     } finally {
@@ -193,7 +216,7 @@ export function WhatsAppSendAction({ artifact, locale, disabled }: {
   }
 
   async function send() {
-    if (busy || delivery || state !== "linked" || durationMs === undefined) return;
+    if (!artifact || busy || delivery || state !== "linked" || durationMs === undefined) return;
     setError(null);
     setBusy("sending");
     try {
@@ -210,21 +233,21 @@ export function WhatsAppSendAction({ artifact, locale, disabled }: {
   }
 
   const open = () => whatsapp.openWhatsApp().catch((failure) => setError(failureCode(failure)));
-  if (artifact.mimeType !== "video/mp4" || durationMs === undefined) return null;
+  if (artifact && (artifact.mimeType !== "video/mp4" || durationMs === undefined)) return null;
   return (
     <>
-      <button type="button" className="stik-pill-btn" data-testid="whatsapp-send-btn"
-        disabled={disabled || !!busy} onClick={loadStatus}>{copy.heading}</button>
-      <dialog className="stik-youtube-dialog" ref={dialog} aria-labelledby="stik-whatsapp-heading"
+      <button type="button" className="stik-pill-btn" data-testid={artifact ? "whatsapp-send-btn" : "whatsapp-link-btn"}
+        disabled={disabled || !!busy} onClick={loadStatus}>{!artifact && state === "linked" ? copy.linked : heading}</button>
+      <dialog className="stik-youtube-dialog" ref={dialog} aria-labelledby={`${id}-heading`}
         onCancel={(event) => { event.preventDefault(); void close(); }}>
         <header className="stik-youtube-header">
-          <h2 id="stik-whatsapp-heading">{copy.heading}</h2>
+          <h2 id={`${id}-heading`}>{heading}</h2>
           <button type="button" className="stik-pill-btn" disabled={!!busy} onClick={close}>{copy.close}</button>
         </header>
         {state === "unlinked" && (
           <form className="stik-youtube-form" onSubmit={(event) => { event.preventDefault(); void startLink(); }}>
-            <label htmlFor="stik-whatsapp-phone">{copy.phone}</label>
-            <input id="stik-whatsapp-phone" type="tel" inputMode="tel" autoComplete="tel"
+            <label htmlFor={`${id}-phone`}>{copy.phone}</label>
+            <input id={`${id}-phone`} type="tel" inputMode="tel" autoComplete="tel"
               value={phone} required maxLength={24} disabled={!!busy}
               onChange={(event) => setPhone(event.target.value)} />
             <button type="submit" className="stik-pill-btn stik-pill-accent" disabled={!!busy}>{copy.link}</button>
@@ -241,10 +264,10 @@ export function WhatsAppSendAction({ artifact, locale, disabled }: {
         )}
         {state === "linked" && (
           <>
-            <p role={delivery ? "status" : undefined}>{delivery ? copy[delivery] : copy.sendHint}</p>
+            <p role={delivery ? "status" : undefined}>{delivery ? copy[delivery] : artifact ? copy.sendHint : copy.linkedHint}</p>
             <div className="stik-youtube-actions">
               <button type="button" className="stik-pill-btn" disabled={!!busy} onClick={unlink}>{copy.unlink}</button>
-              {delivery || busy === "sending"
+              {!artifact || delivery || busy === "sending"
                 ? <button type="button" className="stik-pill-btn stik-pill-accent" onClick={open}>{copy.open}</button>
                 : <button type="button" className="stik-pill-btn stik-pill-accent" disabled={!!busy} onClick={send}>{copy.send}</button>}
             </div>
