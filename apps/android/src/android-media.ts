@@ -85,14 +85,20 @@ export class AndroidMediaEngine extends WebMediaEngine {
     const frame = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob((blob) => blob ? resolve(blob) : reject(new StikSoundError("encode-failed")), "image/png");
     });
+    // Both local and YouTube clips pass through renderAudio: mono PCM at 48 kHz.
+    // Use the selected sample count, not the padded AAC/container duration, for WhatsApp.
+    const durationMs = Math.round(pcm.samples.length / 48);
+    if (pcm.sampleRate !== 48000 || pcm.channels !== 1 || durationMs < 100 || durationMs > 10000 || !pcm.samples.every(Number.isFinite)) {
+      throw new StikSoundError("encode-failed", "Invalid normalized PCM audio.");
+    }
     const wav = new Blob([encodeWavBytes(pcm).slice().buffer], { type: "audio/wav" });
     const [image, audio] = await Promise.all([toBase64(frame), toBase64(wav)]);
-    const output = await androidMedia.encodeMp4({ image, audio, durationMs: pcm.durationMs });
+    const output = await androidMedia.encodeMp4({ image, audio, durationMs });
     return {
       bytes: Uint8Array.from(atob(output.video), (byte) => byte.charCodeAt(0)),
       mimeType: "video/mp4",
       extension: "mp4",
-      durationMs: output.durationMs,
+      durationMs,
       hasAlpha: false
     };
   }
