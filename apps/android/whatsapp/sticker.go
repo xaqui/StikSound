@@ -42,17 +42,37 @@ func readMedia(path string) ([]byte, error) {
 func prepare(req request) ([]byte, []byte, error) {
 	image, err := readMedia(req.Image)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, errors.New("encode-frame")
 	}
 	audio, err := readMedia(req.Audio)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, errors.New("encode-audio")
 	}
-	if !bytes.HasPrefix(audio, []byte("OggS")) || len(audio) < 36 || string(audio[28:36]) != "OpusHead" {
-		return nil, nil, errors.New("expected Ogg Opus audio")
+	if !validOpusHeader(audio) {
+		return nil, nil, errors.New("encode-audio")
 	}
 	sticker, err := animatedSticker(image, audio, req.DurationMs)
-	return sticker, audio, err
+	if err != nil { return nil, nil, errors.New("encode-frame") }
+	return sticker, audio, nil
+}
+
+// Ogg page headers have a variable-length segment table.
+func validOpusHeader(audio []byte) bool {
+	if len(audio) < 28 || !bytes.HasPrefix(audio, []byte("OggS")) || audio[4] != 0 || audio[5]&2 == 0 {
+		return false
+	}
+	segments := int(audio[26])
+	offset := 27 + segments
+	if segments == 0 || offset > len(audio) { return false }
+	packetSize := 0
+	for _, size := range audio[27:offset] {
+		packetSize += int(size)
+		if size < 255 {
+			return packetSize >= 19 && offset+packetSize <= len(audio) &&
+				string(audio[offset:offset+8]) == "OpusHead" && audio[offset+9] == 1
+		}
+	}
+	return false
 }
 
 func animatedSticker(image, audio []byte, durationMs int) ([]byte, error) {
