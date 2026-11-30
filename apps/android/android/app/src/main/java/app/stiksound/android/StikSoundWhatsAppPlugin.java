@@ -164,20 +164,35 @@ public final class StikSoundWhatsAppPlugin extends Plugin {
         }
         worker.execute(() -> {
             File folder = null;
+            String stage = "session";
             try {
+                if (pairingStarting.get() || pairing.get() != null) { reject(call, "busy"); return; }
+                try (Exchange check = start(request("status"), 65)) {
+                    JSObject status = check.read();
+                    if (!"linked".equals(status.getString("state"))) {
+                        String reason = status.getString("error");
+                        reject(call, reason == null ? "not-linked" : reason);
+                        return;
+                    }
+                }
+                stage = "video";
                 folder = Files.createTempDirectory(getContext().getCacheDir().toPath(), "stiksound-send-").toFile();
                 File mp4 = new File(folder, "clip.mp4");
                 File image = new File(folder, "frame.webp");
                 File audio = new File(folder, "clip.ogg");
                 Files.write(mp4.toPath(), Base64.decode(video, Base64.DEFAULT));
+                stage = "frame";
                 prepareFrame(mp4, image);
+                stage = "audio";
                 prepareAudio(mp4, audio, duration);
+                stage = "send";
                 try (Exchange exchange = start(request("send").put("durationMs", duration)
                         .put("image", image.getAbsolutePath()).put("audio", audio.getAbsolutePath()), 105)) {
                     respond(call, exchange.read());
                 }
             } catch (Exception error) {
-                reject(call, "encode-failed");
+                android.util.Log.w("StikSoundWhatsApp", "Failed stage: " + stage + " (" + error.getClass().getSimpleName() + ")");
+                reject(call, "session".equals(stage) ? "network" : "send".equals(stage) ? "send-failed" : "encode-" + stage);
             } finally {
                 if (folder != null) {
                     new File(folder, "clip.mp4").delete();
@@ -197,8 +212,13 @@ public final class StikSoundWhatsAppPlugin extends Plugin {
             try (var output = new FileOutputStream(target)) {
                 Bitmap.CompressFormat format = Build.VERSION.SDK_INT >= 30
                     ? Bitmap.CompressFormat.WEBP_LOSSY : Bitmap.CompressFormat.WEBP;
-                if (frame.getWidth() != 512 || frame.getHeight() != 512 || !frame.compress(format, 82, output)) {
+                Bitmap square = frame.getWidth() == 512 && frame.getHeight() == 512 ? frame : Bitmap.createScaledBitmap(frame, 512, 512, true);
+                try {
+                    if (!square.compress(format, 82, output)) {
                     throw new IOException("Could not encode square WebP");
+                    }
+                } finally {
+                    if (square != frame) square.recycle();
                 }
             } finally {
                 frame.recycle();
@@ -210,7 +230,7 @@ public final class StikSoundWhatsAppPlugin extends Plugin {
         Process process = new ProcessBuilder(tool("libstiksound_ffmpeg.so"), "-nostdin", "-loglevel", "quiet",
             "-i", source.getAbsolutePath(), "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "48000",
             "-t", String.format(Locale.ROOT, "%.3f", duration / 1000.0), "-strict", "experimental",
-            "-c:a", "opus", "-b:a", "32000", "-f", "ogg", "-y", target.getAbsolutePath()).start();
+            "-c:a", "opus", "-b:a", "32000", "-f", "ogg", "-y", target.getAbsolutePath()).redirectError(new File("/dev/null")).redirectOutput(new File("/dev/null")).start();
         try {
             if (!process.waitFor(20, TimeUnit.SECONDS) || process.exitValue() != 0 || target.length() <= 36) {
                 throw new IOException("Could not encode Opus");
