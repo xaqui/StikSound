@@ -42,6 +42,9 @@ const COPY = {
       "not-installed": "WhatsApp no está instalado en este teléfono.",
       "network": "No se pudo conectar con WhatsApp. Comprueba tu conexión.",
       "encode-failed": "No se pudo preparar el sticker con sonido.",
+      "encode-video": "No se pudo leer el MP4 generado.",
+      "encode-frame": "No se pudo extraer la imagen WebP del MP4.",
+      "encode-audio": "No se pudo convertir el audio del MP4 a Opus.",
       "upload-failed": "No se pudieron subir los archivos del sticker.",
       "send-failed": "WhatsApp no confirmó el envío. Revisa tu chat antes de reintentar.",
       "internal": "No se pudo completar la operación de WhatsApp.",
@@ -75,6 +78,9 @@ const COPY = {
       "not-installed": "WhatsApp isn't installed on this phone.",
       "network": "Couldn't connect to WhatsApp. Check your connection.",
       "encode-failed": "Couldn't prepare the sound sticker.",
+      "encode-video": "Could not read the generated MP4.",
+      "encode-frame": "Could not extract the WebP image from the MP4.",
+      "encode-audio": "Could not convert MP4 audio to Opus.",
       "upload-failed": "Couldn't upload the sticker files.",
       "send-failed": "WhatsApp didn't confirm the send. Check your chat before retrying.",
       "internal": "Couldn't complete the WhatsApp operation.",
@@ -225,7 +231,7 @@ export function WhatsAppSendAction({ artifact, locale, disabled }: {
       setDelivery(result.state);
     } catch (failure) {
       const reason = failureCode(failure);
-      if (reason === "not-linked") setState("unlinked");
+      if (reason === "not-linked" || reason === "network") setState("unlinked");
       setError(reason);
     } finally {
       setBusy(null);
@@ -279,7 +285,7 @@ export function WhatsAppSendAction({ artifact, locale, disabled }: {
             {busy === "sending" ? copy.sending : busy ? copy.loading : copy.waiting}
           </div>
         )}
-        {error && <p className="stik-toast error" role="alert">{copy.errors[error]}</p>}
+        {error && <><p className="stik-toast error" role="alert">{copy.errors[error]}</p><button type="button" className="stik-pill-btn" onClick={() => { void navigator.clipboard.writeText(`StikSound WhatsApp: ${error}; state=${state}`).catch(() => {}); }}>{locale === "es" ? "Copiar diagnóstico" : "Copy diagnostics"}</button></>}
       </dialog>
     </>
   );
