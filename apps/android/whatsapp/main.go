@@ -47,15 +47,6 @@ func run(req request, encoder *json.Encoder) reply {
 	if !filepath.IsAbs(req.Directory) {
 		return reply{Error: "internal"}
 	}
-	var sticker, audio []byte
-	if req.Operation == "send" {
-		var err error
-		sticker, audio, err = prepare(req)
-		if err != nil {
-			return reply{Error: "encode-failed"}
-		}
-	}
-
 	timeout := 55 * time.Second
 	if req.Operation == "pair" {
 		timeout = 155 * time.Second
@@ -80,11 +71,8 @@ func run(req request, encoder *json.Encoder) reply {
 		return reply{Error: "internal"}
 	}
 
-	if req.Operation == "status" {
-		if device.ID == nil {
-			return reply{State: "unlinked"}
-		}
-		return reply{State: "linked"}
+	if req.Operation == "status" && device.ID == nil {
+		return reply{State: "unlinked"}
 	}
 	if device.ID == nil && req.Operation != "pair" {
 		if req.Operation == "unlink" {
@@ -93,24 +81,32 @@ func run(req request, encoder *json.Encoder) reply {
 		return reply{Error: "not-linked"}
 	}
 	client := whatsmeow.NewClient(device, nil)
-	client.EnableAutoReconnect = req.Operation == "send"
+	client.EnableAutoReconnect = req.Operation == "send" || req.Operation == "pair"
 	client.UseRetryMessageStore = req.Operation == "send"
 	defer client.Disconnect()
 	if req.Operation == "pair" {
 		if device.ID != nil {
-			return reply{State: "linked"}
+			if client.ConnectContext(ctx) == nil && waitForLogin(ctx, client) {
+				return reply{State: "linked"}
+			}
+			return reply{Error: "link-failed"}
 		}
 		return pair(ctx, client, req.Phone, encoder)
 	}
 
 	if err := client.ConnectContext(ctx); err != nil || !waitForLogin(ctx, client) {
 		if client.Store.ID == nil {
+			if req.Operation == "status" || req.Operation == "unlink" { return reply{State: "unlinked"} }
 			return reply{Error: "not-linked"}
 		}
 		return reply{Error: "network"}
 	}
 	switch req.Operation {
+	case "status":
+		return reply{State: "linked"}
 	case "send":
+		sticker, audio, err := prepare(req)
+		if err != nil { return reply{Error: "encode-failed"} }
 		return sendToSelf(ctx, client, sticker, audio, req.DurationMs)
 	case "unlink":
 		if err := client.Logout(ctx); err != nil {
@@ -172,6 +168,22 @@ func pair(ctx context.Context, client *whatsmeow.Client, phone string, encoder *
 				}
 				displayed = true
 			case "success":
+				// PairSuccess persists credentials before the post-pair login finishes.
+				// Keep the socket alive through the server-requested reconnect.
+				for !client.IsLoggedIn() {
+					select {
+					case <-ctx.Done():
+						return reply{Error: "link-failed"}
+					case <-time.After(200 * time.Millisecond):
+					}
+				}
+				// Allow initial synchronization before the short-lived helper exits.
+				select {
+				case <-ctx.Done():
+					return reply{Error: "link-failed"}
+				case <-time.After(5 * time.Second):
+				}
+				if !client.IsLoggedIn() { return reply{Error: "link-failed"} }
 				return reply{State: "linked"}
 			case "timeout":
 				return reply{Error: "expired"}
