@@ -106,7 +106,9 @@ func run(req request, encoder *json.Encoder) reply {
 		return reply{State: "linked"}
 	case "send":
 		sticker, audio, err := prepare(req)
-		if err != nil { return reply{Error: "encode-failed"} }
+		if err != nil {
+			return reply{Error: err.Error()}
+		}
 		return sendToSelf(ctx, client, sticker, audio, req.DurationMs)
 	case "unlink":
 		if err := client.Logout(ctx); err != nil {
